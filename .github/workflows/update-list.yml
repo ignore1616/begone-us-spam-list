@@ -30,7 +30,7 @@ jobs:
       - name: Bump version if blocklist changed
         run: |
           if ! git diff --quiet Begone-US-20k.xml; then
-            python -c 'from pathlib import Path; p = Path("Begone-US-20k.version"); lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else ["1.0", "0"]; v = lines[0].strip() if lines else "1.0"; b = int(lines[1].strip()) + 1 if len(lines) > 1 and lines[1].strip().isdigit() else 1; p.write_text(f"{v}\n{b}\n", encoding="utf-8", newline="\n")'
+            python -c 'from pathlib import Path; p = Path("Begone-US-20k.version"); lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else ["1.0.0", "0"]; parts = [int(x) for x in (lines[0].strip() if lines else "1.0.0").split(".") if x.isdigit()]; parts += [0] * (3 - len(parts)); v = f"{parts[0]}.{parts[1]}.{parts[2] + 1}"; b = int(lines[1].strip()) + 1 if len(lines) > 1 and lines[1].strip().isdigit() else 1; p.write_text(f"{v}\n{b}\n", encoding="utf-8", newline="\n")'
           fi
 
       - name: Commit updated blocklist
