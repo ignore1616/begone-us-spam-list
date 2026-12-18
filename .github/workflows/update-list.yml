@@ -25,6 +25,7 @@ jobs:
             --fetch-ftc-bulk \
             --min-complaints 2 \
             --max-numbers 20000 \
+            --exclude-toll-free \
             --output Begone-US-20k.xml
 
       - name: Bump version if blocklist changed

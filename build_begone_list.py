@@ -19,6 +19,7 @@ FTC_BULK_URL = (
     "https://raw.githubusercontent.com/usacallerlookup/ftc-robocall-dataset/"
     "main/data/ftc-complaints-by-number.csv.gz"
 )
+TOLL_FREE_AREA_CODES = {"800", "833", "844", "855", "866", "877", "888"}
 
 
 @dataclass
@@ -168,6 +169,7 @@ def build_blocklist(
     boost_min_complaints: int = 2,
     boost_include_robocall: bool = True,
     allowlist: set[str] | None = None,
+    exclude_toll_free: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Merge existing template entries with confidence-scored, allowlist-safe FTC offenders."""
     boost_codes = boost_area_codes or set()
@@ -187,6 +189,7 @@ def build_blocklist(
     candidates: list[tuple[int, int, int, str, str]] = []
     skipped_allowlist = 0
     skipped_duplicates = 0
+    skipped_toll_free = 0
 
     for num, st in stats.items():
         if num in allowed:
@@ -197,6 +200,9 @@ def build_blocklist(
             continue
 
         ac = area_code_of(num)
+        if exclude_toll_free and ac in TOLL_FREE_AREA_CODES:
+            skipped_toll_free += 1
+            continue
         if ac in boost_codes:
             if st.complaints >= min_complaints:
                 candidates.append((2, st.complaints, st.robocalls, num, label))
@@ -233,6 +239,7 @@ def build_blocklist(
         "candidates_total": len(candidates),
         "skipped_allowlist": skipped_allowlist,
         "skipped_duplicates": skipped_duplicates,
+        "skipped_toll_free": skipped_toll_free,
     }
     return merged, summary
 
@@ -330,6 +337,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="FTC Spam",
         help="Title label for new FTC entries (default: 'FTC Spam')",
     )
+    parser.add_argument(
+        "--exclude-toll-free",
+        action="store_true",
+        help="Exclude US toll-free area codes (800, 833, 844, 855, 866, 877, 888)",
+    )
     return parser.parse_args(argv)
 
 
@@ -401,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         boost_min_complaints=args.boost_min_complaints,
         boost_include_robocall=not args.no_boost_robocall,
         allowlist=allowlist,
+        exclude_toll_free=args.exclude_toll_free,
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -415,7 +428,8 @@ def main(argv: list[str] | None = None) -> int:
         f"(boosted: {summary['added_boosted']:,}, global: {summary['added_global']:,}; "
         f"eligible pool: {summary['candidates_total']:,}; "
         f"skipped {summary['skipped_duplicates']} duplicates, "
-        f"{summary['skipped_allowlist']} allowlisted)"
+        f"{summary['skipped_allowlist']} allowlisted, "
+        f"{summary['skipped_toll_free']} toll-free)"
     )
     print(
         f"Output written & validated: {args.output} "
